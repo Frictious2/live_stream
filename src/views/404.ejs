@@ -1,0 +1,11 @@
+<%-
+  include('layout', {
+    title: 'Not Found',
+    body: `
+      <section>
+        <h2>Not Found</h2>
+        <p>${message || 'Resource not found'}</p>
+      </section>
+    `
+  })
+%>

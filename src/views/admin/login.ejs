@@ -1,0 +1,25 @@
+<%-
+  include('../layout', {
+    title: 'Admin Login',
+    body: `
+      <section class="card">
+        <h2>Admin Login</h2>
+        ${error ? `<p class="error">${error}</p>` : ''}
+        <form method="POST" action="/admin/login" class="form">
+          <label>Username <input type="text" name="username" required /></label>
+          <label>Password <input type="password" name="password" required /></label>
+          <button type="submit" class="btn">Login</button>
+        </form>
+        <hr />
+        <details>
+          <summary>Seed first admin (for development)</summary>
+          <form method="POST" action="/admin/seed-admin" class="form">
+            <label>Username <input type="text" name="username" required /></label>
+            <label>Password <input type="password" name="password" required /></label>
+            <button type="submit" class="btn">Create Admin</button>
+          </form>
+        </details>
+      </section>
+    `
+  })
+%>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title><%= title || 'Live Stream' %></title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <a href="/">Live Stream</a>
+    <% if (admin) { %>
+      <nav>
+        <a href="/admin/sessions">Dashboard</a>
+        <a href="/admin/logout">Logout</a>
+      </nav>
+    <% } %>
+  </header>
+  <main class="container">
+    <% if (typeof bodyPartial !== 'undefined' && bodyPartial) { %>
+      <%- include(bodyPartial) %>
+    <% } else if (typeof body !== 'undefined') { %>
+      <%- body %>
+    <% } %>
+  </main>
+  <footer class="site-footer">
+    <p>&copy; <%= new Date().getFullYear() %> Live Stream MVP</p>
+  </footer>
+</body>
+</html>

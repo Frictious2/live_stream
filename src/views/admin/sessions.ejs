@@ -1,0 +1,42 @@
+<%-
+  include('../layout', {
+    title: 'Sessions',
+    body: `
+      <section class="card">
+        <h2>Create Session</h2>
+        <form method="POST" action="/admin/sessions" class="form grid">
+          <label>Title <input type="text" name="title" required /></label>
+          <label>Start Time <input type="datetime-local" name="start_time" required /></label>
+          <label>End Time <input type="datetime-local" name="end_time" required /></label>
+          <label>Description <textarea name="description" rows="3"></textarea></label>
+          <button type="submit" class="btn">Create</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Your Sessions</h2>
+        <table class="table">
+          <thead>
+            <tr><th>Title</th><th>Schedule</th><th>Slug</th><th>Access Code</th><th>Share Link</th><th>Live Panel</th></tr>
+          </thead>
+          <tbody>
+            ${sessions.map(s => `
+              <tr>
+                <td>${s.title}</td>
+                <td>${s.start_time} → ${s.end_time}</td>
+                <td>${s.slug}</td>
+                <td><code>${s.access_code}</code></td>
+                <td>
+                  <code>http://localhost:${process.env.PORT || 3000}/s/${s.slug}</code>
+                </td>
+                <td>
+                  <a href="/admin/live/${s.slug}" class="btn">Open Live Panel</a>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </section>
+    `
+  })
+%>

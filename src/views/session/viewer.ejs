@@ -1,0 +1,164 @@
+<%-
+  include('../layout', {
+    title: session.title,
+    body: `
+      <section class="card">
+        <h2>${session.title}</h2>
+        <p>${session.description || ''}</p>
+        <p>Status: <strong>${status}</strong></p>
+        ${status === 'live' ? `
+          <form id="join-form" class="form">
+            <label>Your Name <input type="text" id="displayName" required /></label>
+            <label>Access Code <input type="text" id="accessCode" required /></label>
+            <button type="submit" class="btn">Join Stream</button>
+          </form>
+          <div id="player" class="player">
+            <video id="video" autoplay playsinline></video>
+          </div>
+          <div class="controls">
+            <button id="toggleAudio" class="btn">Toggle Audio</button>
+            <button id="toggleVideo" class="btn">Toggle Video</button>
+          </div>
+          <section class="chat">
+            <h3>Chat</h3>
+            <div id="chatLog" class="chat-log"></div>
+            <form id="chatForm" class="form inline">
+              <input type="text" id="chatInput" placeholder="Type a message..." />
+              <button type="submit" class="btn">Send</button>
+            </form>
+          </section>
+          <script src="/socket.io/socket.io.js"></script>
+          <script>
+            const slug = '${session.slug}';
+            const socket = io();
+            const videoEl = document.getElementById('video');
+            const joinForm = document.getElementById('join-form');
+            const displayNameEl = document.getElementById('displayName');
+            const accessCodeEl = document.getElementById('accessCode');
+            const chatLog = document.getElementById('chatLog');
+            const chatForm = document.getElementById('chatForm');
+            const chatInput = document.getElementById('chatInput');
+            const toggleAudioBtn = document.getElementById('toggleAudio');
+            const toggleVideoBtn = document.getElementById('toggleVideo');
+
+            let pc = null;
+            let remoteStream = null;
+            let joined = false;
+            const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+            joinForm.addEventListener('submit', (e) => {
+              e.preventDefault();
+              if (joined) return;
+              const name = displayNameEl.value.trim() || 'Viewer';
+              const code = accessCodeEl.value.trim();
+              socket.emit('join', { slug, role: 'viewer', displayName: name, accessCode: code });
+              joined = true;
+              joinForm.style.display = 'none';
+            });
+
+            socket.on('error', (err) => {
+              alert(err.message || 'Error');
+              joined = false;
+              joinForm.style.display = 'block';
+            });
+
+            socket.on('chat:init', (messages) => {
+              chatLog.innerHTML = '';
+              messages.forEach(m => {
+                const div = document.createElement('div');
+                div.textContent = '[' + new Date(m.created_at).toLocaleTimeString() + '] ' + m.author + ': ' + m.message;
+                chatLog.appendChild(div);
+              });
+              chatLog.scrollTop = chatLog.scrollHeight;
+            });
+
+            // Receive offer from host and establish connection
+            socket.on('webrtc:offer', async ({ from, sdp }) => {
+              pc = new RTCPeerConnection(rtcConfig);
+
+              remoteStream = new MediaStream();
+              videoEl.srcObject = remoteStream;
+
+              pc.ontrack = (event) => {
+                event.streams[0].getTracks().forEach(t => remoteStream.addTrack(t));
+              };
+
+              pc.onicecandidate = (e) => {
+                if (e.candidate) {
+                  socket.emit('webrtc:ice', { slug, to: from, candidate: e.candidate });
+                }
+              };
+
+              await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              socket.emit('webrtc:answer', { slug, to: from, sdp: answer });
+            });
+
+            // Handle ICE from host
+            socket.on('webrtc:ice', async ({ from, candidate }) => {
+              if (!pc || !candidate) return;
+              try {
+                await pc.addIceCandidate(new RTCIceCandidate(candidate));
+              } catch (err) {
+                console.error('addIceCandidate error:', err);
+              }
+            });
+
+            // Local controls (mute/unmute playback)
+            toggleAudioBtn.addEventListener('click', () => {
+              videoEl.muted = !videoEl.muted;
+              toggleAudioBtn.textContent = videoEl.muted ? 'Unmute Audio' : 'Toggle Audio';
+            });
+
+            toggleVideoBtn.addEventListener('click', () => {
+              const visible = videoEl.style.visibility !== 'hidden';
+              videoEl.style.visibility = visible ? 'hidden' : 'visible';
+              toggleVideoBtn.textContent = visible ? 'Show Video' : 'Toggle Video';
+            });
+
+            // Admin controls
+            socket.on('control:av', ({ audio, video }) => {
+              if (audio === false) videoEl.muted = true;
+              if (video === false) videoEl.style.visibility = 'hidden';
+            });
+
+            socket.on('control:kick', () => {
+              alert('You have been removed by the host.');
+              try { pc && pc.close(); } catch {}
+              location.href = '/';
+            });
+
+            // Chat
+            chatForm.addEventListener('submit', (e) => {
+              e.preventDefault();
+              const msg = chatInput.value.trim();
+              if (!msg) return;
+              socket.emit('chat:message', { slug, message: msg });
+              chatInput.value = '';
+            });
+
+            socket.on('chat:message', ({ from, message }) => {
+              const div = document.createElement('div');
+              div.textContent = message;
+              chatLog.appendChild(div);
+              chatLog.scrollTop = chatLog.scrollHeight;
+            });
+
+            socket.on('control:chatMute', ({ mute }) => {
+              if (mute) {
+                chatInput.disabled = true;
+                chatInput.placeholder = 'Chat muted by host';
+              } else {
+                chatInput.disabled = false;
+                chatInput.placeholder = 'Type a message...';
+              }
+            });
+          </script>
+        ` : `
+          <p>Please come back when the session is live.</p>
+        `}
+      </section>
+    `
+  })
+%>
